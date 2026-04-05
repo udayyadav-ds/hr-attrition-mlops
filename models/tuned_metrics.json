@@ -1,0 +1,12 @@
+{
+  "model_name": "XGBoost_Tuned",
+  "best_params": {
+    "n_estimators": 200,
+    "max_depth": 3,
+    "learning_rate": 0.05,
+    "scale_pos_weight": 5,
+    "random_state": 42,
+    "eval_metric": "logloss",
+    "verbosity": 0
+  }
+}

@@ -1,0 +1,63 @@
+name: ML Pipeline CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+
+      - name: Run setup script
+        run: python setup_data.py
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: data/processed/
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: docker build -t hr-attrition-api .
+
+      - name: Test Docker container
+        run: |
+          python setup_data.py
+          docker run -d -p 8000:8000 \
+            -v $(pwd)/models:/app/models \
+            -v $(pwd)/data/processed:/app/data/processed \
+            --name test-container hr-attrition-api
+          sleep 10
+          curl -f http://localhost:8000/health
+          docker stop test-container
